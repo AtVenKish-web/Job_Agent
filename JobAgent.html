@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Agent — AI Powered Job Search</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0f1117; --surface: #1a1d27; --surface2: #22263a; --surface3: #2a2f45;
+  --accent: #4f8ef7; --accent2: #7c5cfc; --green: #22c55e; --orange: #f59e0b;
+  --red: #ef4444; --text: #e8eaf0; --text2: #8b90a7; --border: #2a2f45; --radius: 10px;
+}
+body { font-family: -apple-system, 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* ── Setup Screen ── */
+#setupScreen {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; padding: 24px;
+}
+.setup-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  padding: 36px; width: 100%; max-width: 560px;
+}
+.setup-logo { font-size: 40px; margin-bottom: 16px; text-align: center; }
+.setup-card h1 { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 6px; }
+.setup-card .sub { font-size: 13px; color: var(--text2); text-align: center; margin-bottom: 28px; line-height: 1.5; }
+.step { margin-bottom: 20px; }
+.step label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); display: block; margin-bottom: 6px; }
+.step input[type=text], .step input[type=password], .step textarea, .step select {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text); padding: 10px 14px; font-size: 14px;
+}
+.step textarea { resize: none; line-height: 1.5; }
+.step .hint { font-size: 11px; color: var(--text2); margin-top: 5px; line-height: 1.4; }
+.step .hint a { color: var(--accent); text-decoration: none; }
+.upload-zone {
+  border: 2px dashed var(--border); border-radius: 8px; padding: 18px;
+  text-align: center; cursor: pointer; font-size: 13px; color: var(--text2);
+  transition: border-color 0.15s;
+}
+.upload-zone:hover { border-color: var(--accent); }
+.upload-zone input { display: none; }
+.setup-btn {
+  width: 100%; padding: 14px; background: linear-gradient(135deg,var(--accent),var(--accent2));
+  color: white; border: none; border-radius: 10px; font-size: 15px; font-weight: 700;
+  cursor: pointer; margin-top: 8px;
+}
+.setup-steps { display: flex; gap: 6px; margin-bottom: 28px; }
+.setup-step-dot { flex: 1; height: 3px; border-radius: 2px; background: var(--border); }
+.setup-step-dot.active { background: var(--accent); }
+
+/* ── Main App ── */
+#appScreen { display: none; }
+.app { display: grid; grid-template-columns: 250px 1fr 420px; grid-template-rows: 52px 1fr; height: 100vh; }
+
+/* Topbar */
+.topbar {
+  grid-column: 1/-1; background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 16px; gap: 12px;
+}
+.logo-sm { width: 28px; height: 28px; background: linear-gradient(135deg,var(--accent),var(--accent2)); border-radius: 7px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+.topbar-title { font-size: 14px; font-weight: 700; }
+.topbar-sub { font-size: 11px; color: var(--text2); }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.user-chip { display: flex; align-items: center; gap: 7px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 12px; }
+.user-avatar { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+.icon-btn { background: transparent; border: 1px solid var(--border); border-radius: 6px; color: var(--text2); padding: 5px 8px; cursor: pointer; font-size: 11px; }
+
+/* Sidebar */
+.sidebar { background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.sb-section { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.sb-section h3 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text2); margin-bottom: 8px; }
+.search-btn { width: 100%; padding: 9px; background: linear-gradient(135deg,var(--accent),var(--accent2)); color: white; border: none; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
+.search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.progress-bar { height: 2px; background: var(--border); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg,var(--accent),var(--accent2)); transition: width 0.3s; }
+.company-scroll { flex: 1; overflow-y: auto; }
+.co-item { display: flex; align-items: center; gap: 8px; padding: 5px 14px; font-size: 12px; }
+.co-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+.co-dot.found { background: var(--green); }
+.co-dot.searching { background: var(--orange); animation: pulse 0.8s infinite; }
+.co-name { flex: 1; font-weight: 500; }
+.co-cnt { font-size: 10px; color: var(--text2); }
+.filter-row { margin-bottom: 7px; }
+.filter-row label { font-size: 10px; color: var(--text2); display: block; margin-bottom: 3px; }
+select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 5px 8px; font-size: 12px; }
+
+/* Main */
+.main { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.main-header { display: flex; align-items: center; justify-content: space-between; }
+.main-header h2 { font-size: 14px; font-weight: 700; }
+.count-badge { background: var(--accent); color: white; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px; }
+
+/* Job card */
+.job-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; cursor: pointer; transition: border-color 0.15s, transform 0.1s; }
+.job-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.job-card.selected { border-color: var(--accent); background: var(--surface2); }
+.job-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+.job-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.job-co { font-size: 11px; color: var(--accent); font-weight: 500; margin-top: 1px; }
+.fit-badge { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+.fit-high { background: rgba(34,197,94,.15); color: var(--green); }
+.fit-med { background: rgba(245,158,11,.15); color: var(--orange); }
+.fit-low { background: rgba(239,68,68,.15); color: var(--red); }
+.job-meta { display: flex; gap: 10px; font-size: 11px; color: var(--text2); margin-bottom: 7px; flex-wrap: wrap; }
+.job-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.tag { background: var(--surface2); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; font-size: 10px; color: var(--text2); }
+.job-btns { display: flex; gap: 6px; }
+.btn { padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; transition: opacity 0.15s; }
+.btn:hover { opacity: 0.85; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-primary { background: var(--accent); color: white; }
+.btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+.btn-success { background: var(--green); color: white; }
+.btn-sm { padding: 4px 8px; font-size: 11px; }
+.btn-danger { background: rgba(239,68,68,.15); color: var(--red); border: 1px solid rgba(239,68,68,.2); }
+
+/* Right panel */
+.rightpanel { background: var(--surface); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.rp-header { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+.rp-header h3 { font-size: 13px; font-weight: 700; flex: 1; }
+.rp-body { flex: 1; overflow-y: auto; padding: 14px; }
+.rp-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text2); text-align: center; gap: 10px; }
+.rp-empty .ei { font-size: 36px; }
+.rp-empty h4 { font-size: 13px; color: var(--text); font-weight: 600; }
+.rp-empty p { font-size: 12px; line-height: 1.5; max-width: 220px; }
+.rp-footer { padding: 12px 14px; border-top: 1px solid var(--border); display: none; flex-direction: column; gap: 7px; }
+.rp-footer .btn { width: 100%; padding: 10px; font-size: 13px; }
+
+/* Change block */
+.change-block { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; transition: border-color 0.2s, opacity 0.2s; }
+.change-block.approved { border-color: var(--green); }
+.change-block.rejected { opacity: 0.35; }
+.change-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.change-section { font-size: 11px; font-weight: 700; color: var(--accent); }
+.change-type { font-size: 10px; background: var(--surface3); padding: 2px 6px; border-radius: 4px; color: var(--text2); }
+.change-status { margin-left: auto; font-size: 13px; }
+.change-reason { font-size: 11px; color: var(--text2); margin-bottom: 7px; line-height: 1.5; }
+.change-old { font-size: 12px; color: #f87171; background: rgba(239,68,68,.07); padding: 7px 9px; border-radius: 5px; margin-bottom: 4px; line-height: 1.5; text-decoration: line-through; }
+.change-new { font-size: 12px; color: #4ade80; background: rgba(34,197,94,.07); padding: 7px 9px; border-radius: 5px; margin-bottom: 8px; line-height: 1.5; }
+.change-edit { width: 100%; background: var(--surface3); border: 1px solid var(--border); border-radius: 5px; color: var(--text); padding: 7px 9px; font-size: 12px; margin-bottom: 8px; resize: none; line-height: 1.5; display: none; font-family: inherit; }
+.change-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+
+/* Empty / loading */
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 260px; color: var(--text2); text-align: center; gap: 10px; }
+.spinner { width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+
+/* Notification */
+.notif { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--surface2); border: 1px solid var(--border); padding: 10px 18px; border-radius: 8px; font-size: 13px; transition: transform 0.25s; z-index: 300; white-space: nowrap; max-width: 90vw; text-overflow: ellipsis; overflow: hidden; }
+.notif.show { transform: translateX(-50%) translateY(0); }
+
+/* Settings modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 200; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; width: 440px; max-height: 80vh; overflow-y: auto; }
+.modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+.modal-row { margin-bottom: 14px; }
+.modal-row label { font-size: 11px; color: var(--text2); display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+.modal-row input, .modal-row textarea, .modal-row select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; color: var(--text); padding: 9px 12px; font-size: 13px; font-family: inherit; }
+.modal-btns { display: flex; gap: 8px; margin-top: 16px; }
+.modal-btns .btn { flex: 1; padding: 10px; font-size: 13px; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+::-webkit-scrollbar { width: 3px; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════ SETUP SCREEN ══════════════ -->
+<div id="setupScreen">
+  <div class="setup-card">
+    <div class="setup-logo">🎯</div>
+    <h1>Job Agent</h1>
+    <p class="sub">AI-powered job search & resume tailoring.<br>Runs entirely on your own Claude API key — private, local, yours.</p>
+
+    <div class="setup-steps">
+      <div class="setup-step-dot active" id="sdot1"></div>
+      <div class="setup-step-dot" id="sdot2"></div>
+      <div class="setup-step-dot" id="sdot3"></div>
+    </div>
+
+    <!-- Step 1: API Key -->
+    <div id="setupStep1">
+      <div class="step">
+        <label>Your Anthropic (Claude) API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-..." />
+        <div class="hint">Get your key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> → API Keys. Your key is stored locally in your browser only — never sent anywhere except Anthropic's API.</div>
+      </div>
+      <button class="setup-btn" onclick="setupStep1()">Continue →</button>
+    </div>
+
+    <!-- Step 2: Profile -->
+    <div id="setupStep2" style="display:none;">
+      <div class="step">
+        <label>Your Name</label>
+        <input type="text" id="setupName" placeholder="e.g. Priya" />
+      </div>
+      <div class="step">
+        <label>Your Role</label>
+        <input type="text" id="setupRole" placeholder="e.g. Senior Software Engineer, Product Manager, Data Engineer" />
+      </div>
+      <div class="step">
+        <label>Preferred Location</label>
+        <select id="setupLocation" onchange="toggleCustomLocation(this.value)">
+          <option value="San Francisco Bay Area">San Francisco Bay Area</option>
+          <option value="Remote">Remote (Anywhere)</option>
+          <option value="New York">New York</option>
+          <option value="Austin, TX">Austin, TX</option>
+          <option value="Seattle, WA">Seattle, WA</option>
+          <option value="Los Angeles, CA">Los Angeles, CA</option>
+          <option value="Boston, MA">Boston, MA</option>
+          <option value="Chicago, IL">Chicago, IL</option>
+          <option value="London, UK">London, UK</option>
+          <option value="Toronto, Canada">Toronto, Canada</option>
+          <option value="custom">Custom...</option>
+        </select>
+        <input type="text" id="setupLocationCustom" placeholder="Enter your city or region" style="margin-top:6px;display:none;" />
+      </div>
+      <div class="step">
+        <label>Target Companies (comma separated)</label>
+        <input type="text" id="setupCompanies" placeholder="e.g. Google, Apple, Microsoft, Amazon, Meta" />
+      </div>
+      <div class="step">
+        <label>Target Role Keywords</label>
+        <input type="text" id="setupKeywords" placeholder="e.g. Senior Engineer, Staff Engineer, Backend Engineer" />
+      </div>
+      <button class="setup-btn" onclick="setupStep2()">Continue →</button>
+    </div>
+
+    <!-- Step 3: Resume -->
+    <div id="setupStep3" style="display:none;">
+      <div class="step">
+        <label>Your Master Resume</label>
+        <div class="upload-zone" onclick="document.getElementById('resumeFile').click()">
+          <input type="file" id="resumeFile" accept=".txt,.pdf,.docx" onchange="handleFile(event)" />
+          <div id="fileLabel">📄 Click to upload (.txt preferred) or paste below</div>
+        </div>
+        <div class="hint" style="margin-top:8px;">Or paste your resume text directly:</div>
+        <textarea id="resumeText" rows="6" style="margin-top:6px;" placeholder="Paste your resume content here — company names, titles, dates, key achievements..."></textarea>
+      </div>
+      <button class="setup-btn" onclick="setupStep3()">Launch Job Agent →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ MAIN APP ══════════════ -->
+<div id="appScreen">
+<div class="app">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="logo-sm">🎯</div>
+    <div>
+      <div class="topbar-title">Job Agent</div>
+      <div class="topbar-sub" id="topSub">AI-powered · <span id="todayDate"></span></div>
+    </div>
+    <div class="topbar-right">
+      <div class="user-chip">
+        <div class="user-avatar" id="userAvatar"></div>
+        <span id="userName"></span>
+        <div class="status-dot"></div>
+      </div>
+      <button class="icon-btn" onclick="openSettings()">⚙ Settings</button>
+      <button class="icon-btn" onclick="clearData()" style="color:var(--red);">⚠ Reset</button>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sb-section">
+      <button class="search-btn" id="searchBtn" onclick="runSearch()">
+        <span id="searchIcon">🔍</span><span id="searchLabel">Find Today's Jobs</span>
+      </button>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      <div style="font-size:10px;color:var(--text2);margin-top:5px;text-align:center;">Last run: <span id="lastRun">Never</span></div>
+    </div>
+    <div class="sb-section">
+      <h3>Filters</h3>
+      <div class="filter-row">
+        <label>Min Fit Score</label>
+        <select id="fitFilter" onchange="applyFilters()">
+          <option value="0">All</option>
+          <option value="60">60%+</option>
+          <option value="70" selected>70%+</option>
+          <option value="80">80%+</option>
+        </select>
+      </div>
+      <div class="filter-row">
+        <label>Posted Within</label>
+        <select id="dateFilter" onchange="applyFilters()">
+          <option value="all">Any time</option>
+          <option value="today" selected>Today</option>
+          <option value="week">This week</option>
+          <option value="month">This month</option>
+        </select>
+      </div>
+    </div>
+    <div class="sb-section"><h3>Target Companies</h3></div>
+    <div class="company-scroll" id="companyList"></div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="main-header">
+      <h2>Job Matches</h2>
+      <span class="count-badge" id="countBadge" style="display:none;"></span>
+    </div>
+    <div id="jobsContainer">
+      <div class="empty-state">
+        <div style="font-size:36px;">📋</div>
+        <p style="font-size:12px;line-height:1.6;max-width:240px;">Click <strong>"Find Today's Jobs"</strong> — Claude will search across your target companies and rank matches against your profile.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="rightpanel">
+    <div class="rp-header">
+      <h3 id="rpTitle">Resume Advisor</h3>
+      <button class="btn btn-secondary btn-sm" id="rpClearBtn" onclick="clearPanel()" style="display:none;">✕</button>
+    </div>
+    <div class="rp-body" id="rpBody">
+      <div class="rp-empty">
+        <div class="ei">🛠</div>
+        <h4>Resume Advisor</h4>
+        <p>Click "Build Resume" on any job — Claude will compare the JD to your profile and suggest specific changes here.</p>
+      </div>
+    </div>
+    <div class="rp-footer" id="rpFooter">
+      <button class="btn btn-success" onclick="saveResume()">💾 Save Resume</button>
+      <button class="btn btn-secondary" onclick="approveAll()">✅ Approve All</button>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h3>⚙ Settings</h3>
+    <div class="modal-row">
+      <label>Claude API Key</label>
+      <input type="password" id="settingsApiKey" />
+    </div>
+    <div class="modal-row">
+      <label>Your Name</label>
+      <input type="text" id="settingsName" />
+    </div>
+    <div class="modal-row">
+      <label>Your Role</label>
+      <input type="text" id="settingsRole" />
+    </div>
+    <div class="modal-row">
+      <label>Preferred Location</label>
+      <select id="settingsLocation" onchange="toggleSettingsCustomLocation(this.value)">
+        <option value="San Francisco Bay Area">San Francisco Bay Area</option>
+        <option value="Remote">Remote (Anywhere)</option>
+        <option value="New York">New York</option>
+        <option value="Austin, TX">Austin, TX</option>
+        <option value="Seattle, WA">Seattle, WA</option>
+        <option value="Los Angeles, CA">Los Angeles, CA</option>
+        <option value="Boston, MA">Boston, MA</option>
+        <option value="Chicago, IL">Chicago, IL</option>
+        <option value="London, UK">London, UK</option>
+        <option value="Toronto, Canada">Toronto, Canada</option>
+        <option value="custom">Custom...</option>
+      </select>
+      <input type="text" id="settingsLocationCustom" placeholder="Enter your city or region" style="margin-top:6px;display:none;" />
+    </div>
+    <div class="modal-row">
+      <label>Target Companies (comma separated)</label>
+      <input type="text" id="settingsCompanies" />
+    </div>
+    <div class="modal-row">
+      <label>Target Role Keywords</label>
+      <input type="text" id="settingsKeywords" />
+    </div>
+    <div class="modal-row">
+      <label>Master Resume</label>
+      <textarea id="settingsResume" rows="6"></textarea>
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+      <button class="btn btn-secondary" onclick="closeSettings()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="notif" id="notif"></div>
+
+<script>
+// ─── Storage helpers ──────────────────────────────────────────────────────────
+const S = {
+  get: k => { try { return JSON.parse(localStorage.getItem('ja_'+k)); } catch { return null; } },
+  set: (k,v) => localStorage.setItem('ja_'+k, JSON.stringify(v)),
+  del: k => localStorage.removeItem('ja_'+k)
+};
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let profile = null;
+let allJobs = [];
+let changes = [];
+let selectedJobId = null;
+let isSearching = false;
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+(function boot() {
+  profile = S.get('profile');
+  if (profile?.apiKey && profile?.name && profile?.resume) {
+    showApp();
+  } else {
+    document.getElementById('setupScreen').style.display = 'flex';
+  }
+})();
+
+function showApp() {
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+  document.getElementById('userName').textContent = profile.name;
+  document.getElementById('userAvatar').textContent = profile.name[0].toUpperCase();
+  renderCompanies();
+}
+
+// ─── Setup flow ───────────────────────────────────────────────────────────────
+function goStep(n) {
+  [1,2,3].forEach(i => {
+    document.getElementById(`setupStep${i}`).style.display = i===n ? 'block' : 'none';
+    document.getElementById(`sdot${i}`).classList.toggle('active', i<=n);
+  });
+}
+
+function setupStep1() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key.startsWith('sk-ant-')) { notify('⚠️ Enter a valid Anthropic API key (starts with sk-ant-)'); return; }
+  if (!profile) profile = {};
+  profile.apiKey = key;
+  goStep(2);
+}
+
+function setupStep2() {
+  const name = document.getElementById('setupName').value.trim();
+  const role = document.getElementById('setupRole').value.trim();
+  const locationSel = document.getElementById('setupLocation').value;
+  const locationCustom = document.getElementById('setupLocationCustom').value.trim();
+  const location = locationSel === 'custom' ? locationCustom : locationSel;
+  const companies = document.getElementById('setupCompanies').value.trim();
+  const keywords = document.getElementById('setupKeywords').value.trim();
+  if (!name || !role || !location || !companies) { notify('⚠️ Fill in all fields'); return; }
+  profile.name = name;
+  profile.role = role;
+  profile.location = location;
+  profile.companies = companies.split(',').map(c=>c.trim()).filter(Boolean);
+  profile.keywords = keywords.split(',').map(k=>k.trim()).filter(Boolean);
+  goStep(3);
+}
+
+function setupStep3() {
+  const text = document.getElementById('resumeText').value.trim();
+  if (!text && !profile.resumeTemp) { notify('⚠️ Upload or paste your resume'); return; }
+  profile.resume = profile.resumeTemp || text;
+  delete profile.resumeTemp;
+  S.set('profile', profile);
+  showApp();
+}
+
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('fileLabel').textContent = `✅ ${file.name}`;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    profile.resumeTemp = ev.target.result;
+    document.getElementById('resumeText').value = ev.target.result.substring(0,2000) + (ev.target.result.length>2000?'\n[...truncated for display...]':'');
+  };
+  reader.readAsText(file);
+}
+
+// ─── Companies ────────────────────────────────────────────────────────────────
+function renderCompanies() {
+  const companies = profile.companies || [];
+  document.getElementById('companyList').innerHTML = companies.map(c =>
+    `<div class="co-item">
+      <div class="co-dot" id="dot-${cssId(c)}"></div>
+      <div class="co-name">${c}</div>
+      <div class="co-cnt" id="cnt-${cssId(c)}"></div>
+    </div>`
+  ).join('') || '<div style="padding:10px 14px;font-size:12px;color:var(--text2);">No companies set — go to Settings</div>';
+}
+
+function cssId(s) { return s.replace(/[^a-zA-Z0-9]/g,'_'); }
+
+// ─── Search via Claude API ────────────────────────────────────────────────────
+async function runSearch() {
+  if (isSearching) return;
+  isSearching = true;
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  document.getElementById('searchLabel').textContent = 'Searching...';
+  document.getElementById('searchIcon').textContent = '⏳';
+  document.getElementById('progressFill').style.width = '0%';
+
+  const companies = profile.companies || [];
+  const keywords = (profile.keywords || []).join(', ');
+  const today = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+
+  document.getElementById('jobsContainer').innerHTML = `
+    <div class="empty-state">
+      <div class="spinner"></div>
+      <div style="font-size:13px;color:var(--text2);">Searching via Claude...</div>
+      <div style="font-size:11px;color:var(--accent);margin-top:4px;" id="loadingCo">Preparing search</div>
+    </div>`;
+
+  companies.forEach(c => {
+    const id = cssId(c);
+    const dot = document.getElementById(`dot-${id}`);
+    const cnt = document.getElementById(`cnt-${id}`);
+    if (dot) { dot.className='co-dot searching'; }
+    if (cnt) cnt.textContent = '';
+  });
+
+  try {
+    // Search each company in batches
+    const batchSize = 4;
+    let foundJobs = [];
+
+    for (let i = 0; i < companies.length; i += batchSize) {
+      const batch = companies.slice(i, i+batchSize);
+      document.getElementById('loadingCo').textContent = `Searching ${batch.join(', ')}...`;
+      document.getElementById('progressFill').style.width = `${Math.round(((i+batchSize)/companies.length)*100)}%`;
+
+      const prompt = `Today is ${today}. Search for current job openings at these companies: ${batch.join(', ')}.
+
+I am looking for roles matching: ${keywords}
+My location preference: ${profile.location || 'San Francisco Bay Area'}
+My profile: ${profile.role}
+
+For each job you find (search the web), return a JSON array. Each object must have:
+- id: unique number
+- title: exact job title
+- company: company name
+- location: job location
+- salary: salary range if listed, else "Not listed"
+- posted: when posted (e.g. "Today", "2 days ago", "1 week ago")
+- url: direct job posting URL
+- tags: array of 4-6 relevant skill tags
+- fit: percentage 0-100 based on match to profile "${profile.resume.substring(0,300)}"
+- fitReasons: array of 3-4 strings explaining the match
+- gaps: one sentence on key gaps
+- resumeHint: one sentence on which parts of resume to emphasize
+
+Find real, currently posted jobs. Return ONLY a valid JSON array, no other text. If no jobs found for a company return empty array entries for that company.`;
+
+      const res = await callClaude(prompt, true);
+      if (res) {
+        try {
+          const clean = res.replace(/```json|```/g,'').trim();
+          // Extract JSON array
+          const match = clean.match(/\[[\s\S]*\]/);
+          if (match) {
+            const jobs = JSON.parse(match[0]);
+            foundJobs = foundJobs.concat(jobs.filter(j => j.title && j.company));
+          }
+        } catch(e) { /* parse error, continue */ }
+      }
+
+      // Update dots for this batch
+      batch.forEach(c => {
+        const id = cssId(c);
+        const dot = document.getElementById(`dot-${id}`);
+        const cnt = document.getElementById(`cnt-${id}`);
+        const count = foundJobs.filter(j=>j.company===c).length;
+        if (dot) dot.className = `co-dot ${count ? 'found' : ''}`;
+        if (cnt) cnt.textContent = count ? `${count}` : '';
+      });
+
+      await sleep(300);
+    }
+
+    // Assign sequential IDs
+    foundJobs = foundJobs.map((j,i) => ({...j, id: i+1}));
+    allJobs = foundJobs;
+    document.getElementById('lastRun').textContent = new Date().toLocaleTimeString();
+    document.getElementById('progressFill').style.width = '100%';
+    applyFilters();
+    notify(`✅ Found ${allJobs.length} matching roles`);
+
+  } catch(e) {
+    notify(`❌ Search failed: ${e.message}`);
+    document.getElementById('jobsContainer').innerHTML = `<div class="empty-state"><p style="font-size:12px;color:var(--red);">Search failed. Check your API key in Settings.</p></div>`;
+  }
+
+  btn.disabled = false;
+  document.getElementById('searchLabel').textContent = 'Refresh Jobs';
+  document.getElementById('searchIcon').textContent = '🔄';
+  isSearching = false;
+}
+
+// ─── Filters & render ─────────────────────────────────────────────────────────
+function applyFilters() {
+  const minFit = parseInt(document.getElementById('fitFilter').value);
+  let jobs = allJobs.filter(j => (j.fit||0) >= minFit);
+  renderJobs(jobs.sort((a,b)=>(b.fit||0)-(a.fit||0)));
+}
+
+function renderJobs(jobs) {
+  const badge = document.getElementById('countBadge');
+  badge.textContent = `${jobs.length} roles`;
+  badge.style.display = jobs.length ? 'inline' : 'none';
+
+  if (!jobs.length) {
+    document.getElementById('jobsContainer').innerHTML = `<div class="empty-state"><div style="font-size:28px;">🔍</div><p style="font-size:12px;">No matches. Try lowering the fit filter or running a new search.</p></div>`;
+    return;
+  }
+
+  document.getElementById('jobsContainer').innerHTML = jobs.map(j => {
+    const fc = (j.fit||0)>=80?'fit-high':(j.fit||0)>=70?'fit-med':'fit-low';
+    const tags = (j.tags||[]).map(t=>`<span class="tag">${t}</span>`).join('');
+    return `<div class="job-card ${selectedJobId===j.id?'selected':''}" id="jc-${j.id}">
+      <div class="job-top">
+        <div><div class="job-title">${j.title||'Unknown Role'}</div><div class="job-co">${j.company||''}</div></div>
+        <span class="fit-badge ${fc}">${j.fit||'?'}%</span>
+      </div>
+      <div class="job-meta"><span>📍 ${j.location||'—'}</span><span>💰 ${j.salary||'—'}</span><span>📅 ${j.posted||'—'}</span></div>
+      <div class="job-tags">${tags}</div>
+      <div class="job-btns">
+        <button class="btn btn-primary" onclick="buildResume(${j.id})">🛠 Build Resume</button>
+        ${j.url ? `<button class="btn btn-secondary" onclick="window.open('${j.url}','_blank')">View Job ↗</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── Resume Builder ───────────────────────────────────────────────────────────
+async function buildResume(jobId) {
+  const job = allJobs.find(j=>j.id===jobId);
+  if (!job) return;
+
+  selectedJobId = jobId;
+  applyFilters();
+
+  document.getElementById('rpTitle').textContent = `Resume → ${job.company}`;
+  document.getElementById('rpClearBtn').style.display = 'inline';
+  document.getElementById('rpFooter').style.display = 'none';
+  document.getElementById('rpBody').innerHTML = `
+    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:200px;gap:12px;">
+      <div class="spinner"></div>
+      <div style="font-size:12px;color:var(--text2);">Claude is analyzing the JD against your profile...</div>
+    </div>`;
+
+  const prompt = `You are a resume tailoring expert. 
+
+USER'S MASTER RESUME:
+${profile.resume}
+
+JOB THEY ARE APPLYING FOR:
+Title: ${job.title}
+Company: ${job.company}
+Tags/Skills: ${(job.tags||[]).join(', ')}
+Fit reasons: ${(job.fitReasons||[]).join('; ')}
+Gaps: ${job.gaps}
+Resume hint: ${job.resumeHint}
+
+Suggest 5-7 specific, high-impact changes to tailor the resume for this role. Each change must:
+- Be based on ACTUAL content in the master resume above
+- Not invent new experience or change facts
+- Only rephrase, reorder, or reframe existing content
+
+Return ONLY a JSON array. Each object:
+{
+  "section": "which role or section (e.g. company name, Summary, Skills)",
+  "type": "rephrase | emphasis | reorder | add_keyword",
+  "original": "exact current text (keep short, max 2 sentences)",
+  "suggested": "improved version",
+  "reason": "one sentence why this change helps for this specific role"
+}
+
+Return ONLY valid JSON array. No other text.`;
+
+  const res = await callClaude(prompt, false);
+  if (!res) {
+    document.getElementById('rpBody').innerHTML = `<div class="rp-empty"><div class="ei">❌</div><h4>Analysis failed</h4><p>Check your API key in Settings and try again.</p></div>`;
+    return;
+  }
+
+  try {
+    const clean = res.replace(/```json|```/g,'').trim();
+    const match = clean.match(/\[[\s\S]*\]/);
+    changes = match ? JSON.parse(match[0]) : [];
+  } catch(e) { changes = []; }
+
+  if (!changes.length) {
+    document.getElementById('rpBody').innerHTML = `<div class="rp-empty"><div class="ei">🤔</div><h4>No changes generated</h4><p>Try again — Claude may need more resume content to work with.</p></div>`;
+    return;
+  }
+
+  renderChanges(job);
+}
+
+function renderChanges(job) {
+  document.getElementById('rpBody').innerHTML = `
+    <div style="margin-bottom:12px;">
+      <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:8px;">
+        <strong style="color:var(--text);">${changes.length} suggested changes</strong> for <strong style="color:var(--accent);">${job.company}</strong>. Review, edit, and approve each one below.
+      </div>
+    </div>
+    ${changes.map((c,i) => `
+      <div class="change-block" id="cb-${i}">
+        <div class="change-meta">
+          <span class="change-section">${c.section}</span>
+          <span class="change-type">${c.type}</span>
+          <span class="change-status" id="cs-${i}"></span>
+        </div>
+        <div class="change-reason">${c.reason}</div>
+        <div class="change-old">${c.original}</div>
+        <div class="change-new" id="cn-${i}">${c.suggested}</div>
+        <textarea class="change-edit" id="ce-${i}" rows="3">${c.suggested}</textarea>
+        <div class="change-actions">
+          <button class="btn btn-success btn-sm" onclick="approveChange(${i})">✓ Approve</button>
+          <button class="btn btn-secondary btn-sm" onclick="editChange(${i})">✏️ Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="rejectChange(${i})">✕ Skip</button>
+        </div>
+      </div>`).join('')}`;
+
+  document.getElementById('rpFooter').style.display = 'flex';
+  document.getElementById('rpFooter').style.flexDirection = 'column';
+}
+
+function approveChange(i) {
+  const edit = document.getElementById(`ce-${i}`);
+  if (edit.style.display !== 'none') {
+    changes[i].suggested = edit.value;
+    document.getElementById(`cn-${i}`).textContent = edit.value;
+    edit.style.display = 'none';
+    document.getElementById(`cn-${i}`).style.display = 'block';
+  }
+  changes[i].approved = true;
+  document.getElementById(`cb-${i}`).classList.add('approved');
+  document.getElementById(`cb-${i}`).classList.remove('rejected');
+  document.getElementById(`cs-${i}`).textContent = '✅';
+}
+
+function editChange(i) {
+  const edit = document.getElementById(`ce-${i}`);
+  const newEl = document.getElementById(`cn-${i}`);
+  const isEditing = edit.style.display !== 'none';
+  if (isEditing) {
+    changes[i].suggested = edit.value;
+    newEl.textContent = edit.value;
+    edit.style.display = 'none';
+    newEl.style.display = 'block';
+  } else {
+    edit.value = changes[i].suggested;
+    edit.style.display = 'block';
+    newEl.style.display = 'none';
+    edit.focus();
+  }
+}
+
+function rejectChange(i) {
+  changes[i].approved = false;
+  document.getElementById(`cb-${i}`).classList.add('rejected');
+  document.getElementById(`cb-${i}`).classList.remove('approved');
+  document.getElementById(`cs-${i}`).textContent = '✕';
+}
+
+function approveAll() {
+  changes.forEach((_,i) => approveChange(i));
+  notify('✅ All changes approved');
+}
+
+function clearPanel() {
+  changes = []; selectedJobId = null;
+  document.getElementById('rpTitle').textContent = 'Resume Advisor';
+  document.getElementById('rpClearBtn').style.display = 'none';
+  document.getElementById('rpFooter').style.display = 'none';
+  document.getElementById('rpBody').innerHTML = `<div class="rp-empty"><div class="ei">🛠</div><h4>Resume Advisor</h4><p>Click "Build Resume" on any job — Claude will compare the JD to your profile and suggest specific changes here.</p></div>`;
+  applyFilters();
+}
+
+// ─── Save Resume ──────────────────────────────────────────────────────────────
+async function saveResume() {
+  const approved = changes.filter(c => c.approved !== false);
+  if (!approved.length) { notify('⚠️ Approve at least one change first'); return; }
+
+  const job = allJobs.find(j=>j.id===selectedJobId);
+  const filename = `${profile.name.replace(/\s+/g,'_')}_Resume_${(job?.company||'Tailored').replace(/\s+/g,'_')}.txt`;
+
+  let content = `RESUME — ${profile.name.toUpperCase()}\n`;
+  content += `Role applied: ${job?.title} at ${job?.company}\n`;
+  content += `Generated: ${new Date().toLocaleString()}\n`;
+  content += `${'═'.repeat(50)}\n\n`;
+  content += `MASTER RESUME BASE:\n${profile.resume}\n\n`;
+  content += `${'═'.repeat(50)}\n`;
+  content += `APPROVED CHANGES (${approved.length} of ${changes.length})\n`;
+  content += `${'═'.repeat(50)}\n\n`;
+  approved.forEach((c,i) => {
+    content += `[${i+1}] ${c.section.toUpperCase()} — ${c.type}\n`;
+    content += `ORIGINAL : ${c.original}\n`;
+    content += `UPDATED  : ${c.suggested}\n`;
+    content += `WHY      : ${c.reason}\n\n`;
+  });
+
+  // Try File System Access API (Desktop/Downloads picker)
+  if ('showSaveFilePicker' in window) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: 'Text Files', accept: { 'text/plain': ['.txt'] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      notify(`✅ Saved: ${filename}`);
+      return;
+    } catch(e) {
+      if (e.name === 'AbortError') { notify('Save cancelled'); return; }
+      // Fall through to download
+    }
+  }
+
+  // Fallback: trigger browser download
+  const blob = new Blob([content], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+  notify(`📥 Downloaded to Downloads folder: ${filename}`);
+}
+
+// ─── Claude API ───────────────────────────────────────────────────────────────
+async function callClaude(prompt, useWebSearch) {
+  const body = {
+    model: 'claude-sonnet-4-6',
+    max_tokens: 1000,
+    messages: [{ role: 'user', content: prompt }]
+  };
+  if (useWebSearch) {
+    body.tools = [{ type: 'web_search_20250305', name: 'web_search' }];
+  }
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': profile.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-calls': 'true' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) { const err = await res.json(); throw new Error(err.error?.message || `API error ${res.status}`); }
+    const data = await res.json();
+    return data.content?.find(b=>b.type==='text')?.text || null;
+  } catch(e) {
+    console.error('Claude API error:', e);
+    return null;
+  }
+}
+
+// ─── Settings ─────────────────────────────────────────────────────────────────
+function openSettings() {
+  document.getElementById('settingsApiKey').value = profile.apiKey || '';
+  document.getElementById('settingsName').value = profile.name || '';
+  document.getElementById('settingsRole').value = profile.role || '';
+  const locOpts = Array.from(document.getElementById('settingsLocation').options).map(o=>o.value);
+  if (locOpts.includes(profile.location||'San Francisco Bay Area')) {
+    document.getElementById('settingsLocation').value = profile.location || 'San Francisco Bay Area';
+  } else {
+    document.getElementById('settingsLocation').value = 'custom';
+    document.getElementById('settingsLocationCustom').style.display = 'block';
+    document.getElementById('settingsLocationCustom').value = profile.location || '';
+  }
+  document.getElementById('settingsCompanies').value = (profile.companies||[]).join(', ');
+  document.getElementById('settingsKeywords').value = (profile.keywords||[]).join(', ');
+  document.getElementById('settingsResume').value = profile.resume || '';
+  document.getElementById('settingsModal').classList.add('open');
+}
+
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+
+function saveSettings() {
+  profile.apiKey = document.getElementById('settingsApiKey').value.trim();
+  profile.name = document.getElementById('settingsName').value.trim();
+  profile.role = document.getElementById('settingsRole').value.trim();
+  const sLocSel = document.getElementById('settingsLocation').value;
+  const sLocCustom = document.getElementById('settingsLocationCustom').value.trim();
+  profile.location = sLocSel === 'custom' ? sLocCustom : sLocSel;
+  profile.companies = document.getElementById('settingsCompanies').value.split(',').map(c=>c.trim()).filter(Boolean);
+  profile.keywords = document.getElementById('settingsKeywords').value.split(',').map(k=>k.trim()).filter(Boolean);
+  profile.resume = document.getElementById('settingsResume').value.trim();
+  S.set('profile', profile);
+  closeSettings();
+  document.getElementById('userName').textContent = profile.name;
+  document.getElementById('userAvatar').textContent = profile.name[0].toUpperCase();
+  renderCompanies();
+  notify('✅ Settings saved');
+}
+
+function clearData() {
+  if (!confirm('Reset everything? This will delete your profile, API key, and all jobs. You will need to set up again.')) return;
+  localStorage.clear();
+  location.reload();
+}
+
+// ─── Utils ────────────────────────────────────────────────────────────────────
+function notify(msg) {
+  const el = document.getElementById('notif');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 3500);
+}
+
+function toggleCustomLocation(val) {
+  const el = document.getElementById('setupLocationCustom');
+  el.style.display = val === 'custom' ? 'block' : 'none';
+}
+function toggleSettingsCustomLocation(val) {
+  const el = document.getElementById('settingsLocationCustom');
+  el.style.display = val === 'custom' ? 'block' : 'none';
+}
+function sleep(ms) { return new Promise(r=>setTimeout(r,ms)); }
+</script>
+</body>
+</html>
